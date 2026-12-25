@@ -1,0 +1,34 @@
+name: ECHO Android Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Checkout ECHO
+        uses: actions/checkout@v4
+
+      - name: Prepare build
+        run: |
+          mkdir -p build
+          godot --version
+          godot --headless --path . --editor --quit
+
+      - name: Export Android APK
+        run: |
+          godot --headless --path . --export-debug "Android" build/ECHO.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ECHO-Android
+          path: build/ECHO.apk
+          if-no-files-found: error
