@@ -1,3 +1,4 @@
+
 name: ECHO Android Build
 
 on:
@@ -16,10 +17,53 @@ jobs:
       - name: Checkout ECHO
         uses: actions/checkout@v4
 
+      - name: Install Java and Android tools
+        run: |
+          apt-get update
+          apt-get install -y wget unzip openjdk-17-jdk
+
+      - name: Setup Android SDK
+        run: |
+          mkdir -p /opt/android-sdk/cmdline-tools
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/android.zip
+          unzip -q /tmp/android.zip -d /tmp/android-tools
+          mv /tmp/android-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest
+
+          export ANDROID_HOME=/opt/android-sdk
+          export ANDROID_SDK_ROOT=/opt/android-sdk
+          export PATH=$PATH:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools
+
+          yes | sdkmanager --sdk_root=/opt/android-sdk --licenses
+          sdkmanager --sdk_root=/opt/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Godot Export Templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          cp -a /tmp/godot-templates/templates/. ~/.local/share/godot/export_templates/4.3.stable/
+
+      - name: Configure Android Export
+        run: |
+          mkdir -p ~/.config/godot
+          keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" || true
+          mkdir -p ~/.android
+
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "/opt/android-sdk"
+          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_password = "android"
+          EOF
+
       - name: Prepare build
         run: |
           mkdir -p build
-          godot --version
           godot --headless --path . --editor --quit
 
       - name: Export Android APK
